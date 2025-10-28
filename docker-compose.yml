@@ -1,0 +1,42 @@
+services:
+  mariadb:
+    image: mariadb:11
+    container_name: mariadb-matomo
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: matomo
+      MYSQL_USER: matomo
+      MYSQL_PASSWORD: matomopass
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      # wichtig: CMD-SHELL + 127.0.0.1 + User/Passwort + $$ zum Escapen
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s   # gibt MariaDB Zeit fürs Initialisieren
+
+  matomo:
+    image: matomo:latest
+    container_name: matomo
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      MATOMO_DATABASE_HOST: mariadb
+      MATOMO_DATABASE_ADAPTER: mysqli
+      MATOMO_DATABASE_TABLES_PREFIX: matomo_
+      MATOMO_DATABASE_USERNAME: matomo
+      MATOMO_DATABASE_PASSWORD: matomopass
+      MATOMO_DATABASE_DBNAME: matomo
+    ports:
+      - "8080:80"
+    volumes:
+      - matomo_data:/var/www/html
+
+volumes:
+  db_data:
+  matomo_data:
